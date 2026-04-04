@@ -295,8 +295,25 @@ function toggleNav() {
 function selView(el) {
     document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
     el.classList.add('active');
-    toggleNav();
+
+    // Determine which page to go to
+    let text = el.textContent.trim(); // get the item text
+    let url = '';
+
+    switch(text) {
+        case 'Mission Tracker': url = 'index.html'; break;
+        case 'Live Views': url = 'live-views.html'; break;
+        case 'Live Mission Coverage': url = 'live-coverage.html'; break;
+        case 'Pure Data (mobile)': url = 'pure-data.html'; break;
+        default: url = '#'; 
+    }
+
+    // Navigate to the page
+    if(url !== '#') {
+        window.location.href = url;
+    }
 }
+
 document.addEventListener('click', e => {
     if (!document.getElementById('navWrap').contains(e.target)) {
         document.getElementById('navBtn').classList.remove('open');
@@ -538,7 +555,7 @@ function hudLoop() {
     if (geo) {
         ({ x: px, y: py, z: pz, vx, vy, vz, rr: rangeRate, lt: lightTime } = geo);
         speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
-        range = Math.sqrt(px*px + py*py + pz*pz);
+        range = Math.sqrt(px*px + py*py + pz*pz) - 6371;
     }
 
     // Tape gauges

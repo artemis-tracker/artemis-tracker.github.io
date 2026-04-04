@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARTEMIS II TRACKER</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="title-trap-wrap">
+    <div class="title-trap">
+        <div class="title-trap-border"></div>
+        <div class="title-trap-text">ARTEMIS II TRACKER</div>
+    </div>
+</div>
+
+<div class="top-bar">
+    <div class="top-bar-left">
+        <div class="nav-menu-wrap" id="navWrap">
+            <button class="nav-menu-btn" id="navBtn" onclick="toggleNav()">VIEW <span class="chevron"></span></button>
+            <div class="nav-dropdown" id="navDD">
+                <div class="nav-dropdown-label">Select View</div>
+                <div class="nav-item" onclick="selView(this)"><span class="ni-dot"></span>Mission Tracker</div>
+                <div class="nav-item active" onclick="selView(this)"><span class="ni-dot"></span>Live Views</div>
+                <div class="nav-item" onclick="selView(this)"><span class="ni-dot"></span>Live Mission Coverage</div>
+                <div class="nav-item" onclick="selView(this)"><span class="ni-dot"></span>Pure Dat (mobile)a</div>
+            </div>
+        </div>
+        <div class="met-tag">MET <span id="metShort">+00:00:00</span></div>
+    </div>
+    <div class="top-bar-right">
+        <div class="mission-status"><div class="status-dot"></div>NOMINAL</div>
+        <div class="live-clock">UTC <span class="time" id="clock">--:--:--</span></div>
+    </div>
+</div>
+
+<div class="page-layout">
+
+<!-- LEFT -->
+<aside class="sidebar sidebar-left">
+    <div class="panel">
+        <div class="panel-label">Next Major Event</div>
+        <div class="mnv-node">
+            <div class="mnv-header">
+                <div class="mnv-name" id="nextEvName">Loading…</div>
+                <div class="mnv-badge" id="nextEvBadge">—</div>
+            </div>
+            <div><div class="mnv-cd" id="nextEvCd">--:--:--:--</div><div class="mnv-cd-label">D : H : M : S until event</div></div>
+            <div class="mnv-row"><span class="mnv-row-lbl">Event MET</span><span class="mnv-row-val accent" id="nextEvMET">—</span></div>
+            <div class="mnv-row"><span class="mnv-row-lbl">UTC Time</span><span class="mnv-row-val accent" id="nextEvUTC">—</span></div>
+            <div class="mnv-row"><span class="mnv-row-lbl">Event Type</span><span class="mnv-row-val" id="nextEvType">—</span></div>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-label">Mission Timeline</div>
+        <div class="event-list" id="eventList"></div>
+    </div>
+    <div class="panel">
+        <div class="panel-label">Current Phase</div>
+        <div class="phase-info">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="phase-title" id="curPhaseName">—</div>
+                <div class="phase-tag"><div class="phase-dot-sm"></div>ACTIVE</div>
+            </div>
+            <div class="phase-sub" id="curPhaseDesc">—</div>
+            <div style="margin-top:8px;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;">
+                <div id="progBar" style="width:0%;height:100%;background:linear-gradient(90deg,rgba(200,184,255,0.5),var(--accent));border-radius:2px;transition:width 1s;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:3px;">
+                <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--text-dim);">LAUNCH</span>
+                <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--text-dim);">POWER DOWN</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main-col">
+    <div id="cesiumContainer" style="display:none;">
+        <div class="mc tl"></div><div class="mc tr"></div><div class="mc bl"></div><div class="mc br"></div>
+        <div class="phase-badge"><div class="phase-dot"></div><div class="phase-text" id="phaseBadgeTxt">LOADING…</div></div>
+        <div class="met-badge">MET <span class="mv" id="metMap">+00:00:00:00</span></div>
+        <div class="telem-badge loading" id="telemBadge">FETCHING JPL HORIZONS…</div>
+        <div class="navball-assembly">
+            <!-- Left tape: Speed -->
+            <div class="tape-widget tape-left">
+                <div class="tape-svg-wrap"><svg id="svgSpd" width="150" height="70" viewBox="0 0 150 70" overflow="visible"></svg></div>
+                <div class="tape-center-val"><span id="hudSpd">—</span><span class="u">km/s</span></div>
+                <div class="tape-label">SPEED (GEO)</div>
+            </div>
+
+            <!-- Centre: navball + heading strip + attitude readout -->
+            <div class="navball-center">
+                <div class="hdg-strip"><div class="hdg-tape" id="hdgTape"></div><div class="hdg-ctr"></div></div>
+                <div class="navball-bezel">
+                    <canvas id="navballCanvas" width="156" height="156"></canvas>
+                    <div class="nb-cross"></div>
+                    <div class="nb-sheen"></div>
+                </div>
+                <svg class="roll-arc" viewBox="-40 -5 80 18" overflow="visible">
+                    <path d="M -30 8 A 32 32 0 0 1 30 8" stroke="var(--border)" stroke-width="1.5" fill="none"/>
+                    <line x1="-30" y1="8" x2="-30" y2="15" stroke="var(--text-dim)" stroke-width="1"/>
+                    <line x1="0" y1="-26" x2="0" y2="-19" stroke="var(--accent)" stroke-width="1.5"/>
+                    <line x1="30" y1="8" x2="30" y2="15" stroke="var(--text-dim)" stroke-width="1"/>
+                    <g id="rollPtr"><polygon points="0,-30 -3.5,-21 3.5,-21" fill="var(--accent)" opacity="0.9"/></g>
+                </svg>
+                <div class="att-strip">
+                    <div class="att-val"><span>P </span><span id="attP">—</span></div>
+                    <div class="att-val"><span>H </span><span id="attH">—</span></div>
+                    <div class="att-val"><span>R </span><span id="attR">—</span></div>
+                </div>
+                <div class="nb-label">NAVBALL</div>
+            </div>
+
+            <!-- Right tape: Altitude -->
+            <div class="tape-widget tape-right">
+                <div class="tape-svg-wrap"><svg id="svgAlt" width="150" height="70" viewBox="0 0 150 70" overflow="visible"></svg></div>
+                <div class="tape-center-val"><span id="hudAlt">—</span><span class="u">km</span></div>
+                <div class="tape-label">RANGE FROM EARTH</div>
+            </div>
+        </div>
+        <!-- Original navball / tapes stay here for JS -->
+    </div>
+    <!-- Embed YouTube livestream outside -->
+    <div class="video-wrapper" style="position: relative; width: 100%; padding-bottom: 56.25%;">
+        <iframe 
+            class="youtube-livestream"
+            src="https://www.youtube.com/embed/6RwfNBtepa4?autoplay=1&mute=0"
+            title="Artemis II Live"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border:0;">
+        </iframe>
+    </div>
+</main>
+
+<!-- RIGHT -->
+<aside class="sidebar sidebar-right">
+    <div class="panel">
+        <div class="panel-label">Flight Data · Horizons</div>
+        <div class="dg">
+            <div class="dg-label">Velocity</div>
+            <div class="dr"><span class="dk">Total speed</span><span class="dv g" id="rSpd">—</span></div>
+            <div class="dr"><span class="dk">Vx</span><span class="dv" id="rVx">—</span></div>
+            <div class="dr"><span class="dk">Vy</span><span class="dv" id="rVy">—</span></div>
+            <div class="dr"><span class="dk">Vz</span><span class="dv" id="rVz">—</span></div>
+        </div>
+        <div class="dg">
+            <div class="dg-label">Position (Geocentric ICRF)</div>
+            <div class="dr"><span class="dk">X</span><span class="dv a" id="rPx">—</span></div>
+            <div class="dr"><span class="dk">Y</span><span class="dv a" id="rPy">—</span></div>
+            <div class="dr"><span class="dk">Z</span><span class="dv a" id="rPz">—</span></div>
+        </div>
+        <div class="dg">
+            <div class="dg-label">Navigation</div>
+            <div class="dr"><span class="dk">Range from Earth</span><span class="dv a" id="rRange">—</span></div>
+            <div class="dr"><span class="dk">Range rate</span><span class="dv" id="rRR">—</span></div>
+            <div class="dr"><span class="dk">1-way light-time</span><span class="dv" id="rLT">—</span></div>
+        </div>
+        <div class="dg">
+            <div class="dg-label">Attitude (AROW)</div>
+            <div class="dr"><span class="dk">Heading</span><span class="dv" id="rHdg">—</span></div>
+            <div class="dr"><span class="dk">Pitch</span><span class="dv" id="rPitch">—</span></div>
+            <div class="dr"><span class="dk">Roll</span><span class="dv" id="rRoll">—</span></div>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-label">Data Source</div>
+        <div class="dg">
+            <div class="dr"><span class="dk">Source</span><span class="dv g" id="sTelemStat">FETCHING…</span></div>
+            <div class="dr"><span class="dk">Object ID</span><span class="dv">-1024 (Artemis II)</span></div>
+            <div class="dr"><span class="dk">Frame</span><span class="dv">ICRF</span></div>
+            <div class="dr"><span class="dk">Interp</span><span class="dv">Linear</span></div>
+            <div class="dr"><span class="dk">Last fetch</span><span class="dv am" id="lastFetch">—</span></div>
+            <div class="dr"><span class="dk">Points loaded</span><span class="dv g" id="ptCount">—</span></div>
+        </div>
+    </div>
+</aside>
+
+</div><!-- page-layout -->
+
+<script src="script.js"></script>
+</body>
+</html>
