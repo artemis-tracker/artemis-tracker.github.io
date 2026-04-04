@@ -417,7 +417,7 @@ function ephemerisToCzml(ephemerisArray, startTimeISO) {
     ];
 }
 
-const viewer = new Cesium.Viewer('cesiumContainer', { shouldAnimate: true, timeline: true, animation: true });
+const viewer = new Cesium.Viewer('cesiumContainer', { shouldAnimate: true, timeline: false, animation: false });
 viewer.scene.globe.enableLighting = true;
 viewer.scene.moon.show   = true;
 viewer.scene.skyBox.show = true;
