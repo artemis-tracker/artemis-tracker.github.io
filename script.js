@@ -122,7 +122,7 @@ function tick() {
                         <div style="font-size:10px;${isDone ? 'color:var(--text-dim);text-decoration:line-through;' : ''}">${ev.name}</div>
                         <div style="display:flex;gap:6px;margin-top:1px;">
                             <span class="ev-met">${fMETs(ev.met)}</span>
-                            ${!isDone ? `<span class="ev-time" style="color:${isNext ? 'var(--amber)' : 'var(--text-dim)'}">T−${fCDs(rem)}</span>` : ''}
+                            ${!isDone ? `<span class="ev-time" style="color:${isNext ? 'var(--amber)' : 'var(--text-dim)'}">T-${fCDs(rem)}</span>` : ''}
                         </div>
                     </div></div>`;
             }).join('');
