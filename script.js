@@ -201,6 +201,7 @@ function parseCsv(result) {
         const lt = parseFloat(c[8]), rg = parseFloat(c[9]), rr = parseFloat(c[10]);
         if (!isNaN(jd) && !isNaN(x)) rows.push({ jd, x, y, z, vx, vy, vz, lt, rg, rr });
     }
+    console.log(rows)
     return rows;
 }
 
@@ -254,34 +255,86 @@ async function hFetch(cmd, start, stop, step) {
 
 async function fetchAll() {
     setTB('loading', 'FETCHING JPL HORIZONS…');
+
     try {
         const [orion, earth] = await Promise.all([
             hFetch("'-1024'", "'A.D. 2026-APR-02 01:58:33 TDB'", "'A.D. 2026-APR-10 23:56:18'", "'1 m'"),
-            hFetch("'399'",   "'A.D. 2026-APR-02 01:58:33 TDB'", "'A.D. 2026-APR-10 23:56:18'", "'1 m'"),
+            hFetch("'399'",   "'A.D. 2026-APR-02 01:58:33 TDB'", "'A.D. 2026-APR-10 23:56:18'", "'1 m'")
         ]);
 
         const moon = await Promise.all([
-            hFetch("'301'",   "'A.D. 2026-APR-02 01:58:33 TDB'", "'A.D. 2026-APR-10 23:56:18'", "'10 m'")
+            hFetch("'301'", "'A.D. 2026-APR-02 01:58:33 TDB'", "'A.D. 2026-APR-10 23:56:18'", "'10 m'")
         ]);
+
         if (!orion.length) throw new Error('no orion rows');
-        orionTrack = orion; earthTrack = earth; moonTrack = moon[0]; dataReady = true;
+
+        orionTrack = orion;
+        earthTrack = earth;
+        moonTrack  = moon[0];
+
+        dataReady = true;
+
         document.getElementById('ptCount').textContent    = orion.length + ' pts';
         document.getElementById('lastFetch').textContent  = new Date().toISOString().slice(11, 19) + 'Z';
         document.getElementById('sTelemStat').textContent = 'JPL HORIZONS/AROW';
         document.getElementById('sTelemStat').className   = 'dv g';
+
         setTB('', 'HORIZONS · ' + new Date().toISOString().slice(11, 16) + 'Z');
+
     } catch (err) {
-        console.warn('Horizons fetch error:', err);
-        orionTrack = [
-            { jd: 2461133.5, x: -1.461472928379088e8, y: -3.135064729836619e7, z: -1.356397398988605e7, vx: -5.08, vy: 30.89, vz: 13.37, lt: 497.4, rg: 1.490e8, rr: -0.31 },
-            { jd: 2461140.5, x: -1.414070227100541e8, y: -4.743861597498824e7, z: -2.057703618263876e7, vx: 10.17, vy: -24.64, vz: -10.56, lt: 502.2, rg: 1.506e8, rr: -0.35 },
-        ];
-        dataReady = true;
-        document.getElementById('ptCount').textContent    = '2 pts (fallback)';
-        document.getElementById('sTelemStat').textContent = 'STATIC FALLBACK';
-        document.getElementById('sTelemStat').className   = 'dv am';
-        setTB('error', 'HORIZONS UNAVAIL · STATIC');
+        console.warn('Horizons fetch error, trying local fallback:', err);
+
+        try {
+            // 🔁 LOCAL JSON FALLBACK
+            const [orionRes, earthRes, moonRes] = await Promise.all([
+                fetch('orion.json'),
+                fetch('earth.json'),
+                fetch('moon.json')
+            ]);
+
+            if (!orionRes.ok || !earthRes.ok || !moonRes.ok) {
+                throw new Error('local fetch failed');
+            }
+
+            const [orion, earth, moon] = await Promise.all([
+                orionRes.json(),
+                earthRes.json(),
+                moonRes.json()
+            ]);
+
+            if (!orion.length) throw new Error('empty local data');
+
+            orionTrack = orion;
+            earthTrack = earth;
+            moonTrack  = moon[0];
+
+            dataReady = true;
+
+            document.getElementById('ptCount').textContent    = orion.length + ' pts (local)';
+            document.getElementById('sTelemStat').textContent = 'LOCAL DATA';
+            document.getElementById('sTelemStat').className   = 'dv am';
+
+            setTB('warn', 'LOCAL TRAJECTORY');
+
+        } catch (localErr) {
+            console.warn('Local fallback failed:', localErr);
+
+            // 🔻 FINAL HARD FALLBACK (your existing one)
+            orionTrack = [
+                { jd: 2461133.5, x: -1.461472928379088e8, y: -3.135064729836619e7, z: -1.356397398988605e7, vx: -5.08, vy: 30.89, vz: 13.37, lt: 497.4, rg: 1.490e8, rr: -0.31 },
+                { jd: 2461140.5, x: -1.414070227100541e8, y: -4.743861597498824e7, z: -2.057703618263876e7, vx: 10.17, vy: -24.64, vz: -10.56, lt: 502.2, rg: 1.506e8, rr: -0.35 }
+            ];
+
+            dataReady = true;
+
+            document.getElementById('ptCount').textContent    = '2 pts (fallback)';
+            document.getElementById('sTelemStat').textContent = 'STATIC FALLBACK';
+            document.getElementById('sTelemStat').className   = 'dv am';
+
+            setTB('error', 'HORIZONS + LOCAL FAILED');
+        }
     }
+
     if (window._onDataReady) window._onDataReady();
 }
 
